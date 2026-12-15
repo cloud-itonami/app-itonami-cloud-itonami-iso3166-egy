@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-egy
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.egymarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-egy")
+  (:iri-base "https://itonami.cloud/ns/egy-market-entry-compliance#")
+
+  (class :egy-market-entry-compliance/MarketEntryApplication
+    (:extends [:kotoba/Resource])
+    (:implements [:egy-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :egy-market-entry-compliance/entityId)
+    (:required [:egy-market-entry-compliance/entityId :egy-market-entry-compliance/vendorName :egy-market-entry-compliance/iso3166Code :egy-market-entry-compliance/submissionTimestamp :egy-market-entry-compliance/phaseIndex :egy-market-entry-compliance/isEligible])
+    (:invariant "isEligible must be true only when iso3166Code equals 'EGY' and vendorName is non-empty.")
+    (:meaning "Enforces that only vendors with verified ISO 3166 EGY registration can submit applications."))
+
+  (class :egy-market-entry-compliance/StatuteRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:egy-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :egy-market-entry-compliance/entityId)
+    (:required [:egy-market-entry-compliance/entityId :egy-market-entry-compliance/statuteCode :egy-market-entry-compliance/titleArabic :egy-market-entry-compliance/retrievedAt :egy-market-entry-compliance/sourceUrl :egy-market-entry-compliance/isVerified])
+    (:invariant "sourceUrl must be non-empty and retrievedAt must be set before isVerified can be true.")
+    (:meaning "Guarantees that every statute record cites a source that was actually fetched."))
+
+  (class :egy-market-entry-compliance/CultureCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:egy-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :egy-market-entry-compliance/entityId)
+    (:required [:egy-market-entry-compliance/entityId :egy-market-entry-compliance/category :egy-market-entry-compliance/nameArabic :egy-market-entry-compliance/nameRomaji :egy-market-entry-compliance/retrievedAt :egy-market-entry-compliance/sourceUrl])
+    (:invariant "Every CultureCatalogEntry must have a non-empty sourceUrl and a retrievedAt timestamp; entries without spec-basis must not exist.")
+    (:meaning "Ensures no culture catalog entry exists without a cited, fetched source."))
+
+  (class :egy-market-entry-compliance/CompliancePhase
+    (:extends [:kotoba/Resource])
+    (:implements [:egy-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :egy-market-entry-compliance/entityId)
+    (:required [:egy-market-entry-compliance/entityId :egy-market-entry-compliance/phaseName :egy-market-entry-compliance/phaseOrder :egy-market-entry-compliance/isMandatory :egy-market-entry-compliance/estimatedDurationDays])
+    (:invariant "phaseOrder values must be unique and contiguous starting from 1 across all CompliancePhase records.")
+    (:meaning "Maintains sequential integrity of the compliance phase pipeline."))
+
+  (class :egy-market-entry-compliance/GovernorDirective
+    (:extends [:kotoba/Resource])
+    (:implements [:egy-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :egy-market-entry-compliance/entityId)
+    (:required [:egy-market-entry-compliance/entityId :egy-market-entry-compliance/directiveType :egy-market-entry-compliance/issuedAt :egy-market-entry-compliance/targetScope :egy-market-entry-compliance/isActive])
+    (:invariant "Once isImmutable is true on an AuditLedgerEntry, no property mutation is permitted.")
+    (:meaning "Prevents modification of sealed audit entries."))
+
+  (class :egy-market-entry-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:egy-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :egy-market-entry-compliance/entityId)
+    (:required [:egy-market-entry-compliance/entityId :egy-market-entry-compliance/eventType :egy-market-entry-compliance/actorId :egy-market-entry-compliance/occurredAt :egy-market-entry-compliance/payloadHash :egy-market-entry-compliance/isImmutable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable audit trail entry recording a compliance event."))
+
+  (relation :egy-market-entry-compliance/applicationHasPhase
+    (:from :egy-market-entry-compliance/MarketEntryApplication)
+    (:to :egy-market-entry-compliance/CompliancePhase)
+    (:foreign-key :egy-market-entry-compliance/entityId))
+
+  (relation :egy-market-entry-compliance/phaseGovernedByDirective
+    (:from :egy-market-entry-compliance/CompliancePhase)
+    (:to :egy-market-entry-compliance/GovernorDirective)
+    (:foreign-key :egy-market-entry-compliance/entityId))
+
+  (relation :egy-market-entry-compliance/applicationReferencesStatute
+    (:from :egy-market-entry-compliance/MarketEntryApplication)
+    (:to :egy-market-entry-compliance/StatuteRecord)
+    (:foreign-key :egy-market-entry-compliance/entityId))
+
+  (relation :egy-market-entry-compliance/statuteInfluencesCulture
+    (:from :egy-market-entry-compliance/StatuteRecord)
+    (:to :egy-market-entry-compliance/CultureCatalogEntry)
+    (:foreign-key :egy-market-entry-compliance/entityId))
+
+  (relation :egy-market-entry-compliance/directiveTriggersAudit
+    (:from :egy-market-entry-compliance/GovernorDirective)
+    (:to :egy-market-entry-compliance/AuditLedgerEntry)
+    (:foreign-key :egy-market-entry-compliance/entityId))
+
+  (action :egy-market-entry-compliance/submit-market-entry-application
+    (:target :egy-market-entry-compliance/MarketEntryApplication)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry application for an EGY vendor and initiates the compliance pipeline."))
+
+  (action :egy-market-entry-compliance/advance-compliance-phase
+    (:target :egy-market-entry-compliance/MarketEntryApplication)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions an application to the next compliance phase after current phase completion."))
+
+  (action :egy-market-entry-compliance/verify-statute-source
+    (:target :egy-market-entry-compliance/StatuteRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a statute record as verified after confirming the source URL was fetched and read."))
+
+  (action :egy-market-entry-compliance/issue-governor-directive
+    (:target :egy-market-entry-compliance/GovernorDirective)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Issues a new governance directive from the market-entry compliance governor."))
+
+  (action :egy-market-entry-compliance/seal-audit-ledger-entry
+    (:target :egy-market-entry-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks an audit ledger entry as immutable, preventing further modification."))
+
+)
