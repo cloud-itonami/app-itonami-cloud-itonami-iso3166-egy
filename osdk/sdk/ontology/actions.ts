@@ -1,5 +1,3 @@
-export { advanceCompliancePhase } from './actions/advanceCompliancePhase.js';
-export { issueGovernorDirective } from './actions/issueGovernorDirective.js';
-export { sealAuditLedgerEntry } from './actions/sealAuditLedgerEntry.js';
-export { submitMarketEntryApplication } from './actions/submitMarketEntryApplication.js';
-export { verifyStatuteSource } from './actions/verifyStatuteSource.js';
+export { confirmTaxonomyScheme } from './actions/confirmTaxonomyScheme.js';
+export { recordCrosswalkEdge } from './actions/recordCrosswalkEdge.js';
+export { registerConceptNode } from './actions/registerConceptNode.js';
